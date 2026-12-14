@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 Pit Wall</title>
+<style>
+  :root {
+    --surface-1: #ffffff; --page: #f4f5f7; --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+    --brand: #15151e; --accent: #e10600; --accent-ink: #b30500;
+    /* tyre compounds: F1 convention, validated (CVD + normal vision); every stint also carries its letter */
+    --soft: #ec4647; --medium: #f2a600; --hard: #8a94ab; --inter: #008a17; --wet: #257de0;
+    /* categorical slots for drivers in the lap chart, fixed order */
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #6a4ce2;
+    --good: #0aac23; --critical: #dc3c3d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text-primary); background: var(--page); }
+  header { background: var(--brand); color: #fff; padding: 12px 24px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-bottom: 3px solid var(--accent); }
+  header h1 { margin: 0; font-size: 19px; letter-spacing: .3px; }
+  header h1 b { color: var(--accent); }
+  header .sub { color: #b9bccb; font-size: 13px; }
+  header .spacer { flex: 1; }
+  header select { font: inherit; border-radius: 8px; border: 1px solid #3a3b4a; background: #23243a; color: #fff; padding: 7px 10px; max-width: 340px; }
+  nav { display: flex; gap: 4px; padding: 0 24px; background: #1f2030; }
+  nav button { font: inherit; font-weight: 600; color: #b9bccb; background: none; border: 0; padding: 10px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.on { color: #fff; border-color: var(--accent); }
+  main { padding: 18px 24px 40px; max-width: 1300px; margin: 0 auto; }
+  .card { background: var(--surface-1); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 15px; }
+  .card .cap { color: var(--text-secondary); font-size: 12.5px; margin: 0 0 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--ring); border-radius: 12px; padding: 10px 14px; }
+  .tile b { display: block; font-size: 20px; }
+  .tile small { color: var(--text-secondary); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-secondary); padding: 6px; border-bottom: 1px solid var(--grid); }
+  td { padding: 5px 6px; border-bottom: 1px solid #f1f1f1; font-variant-numeric: tabular-nums; }
+  .teamdot { display: inline-block; width: 4px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 6px; }
+  .muted { color: var(--text-secondary); }
+  svg text { font: 11px system-ui, sans-serif; fill: var(--text-secondary); }
+  svg .lbl { fill: var(--text-primary); font-weight: 600; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0 8px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; }
+  .tip { position: fixed; pointer-events: none; background: #15151e; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 6px; z-index: 10; display: none; white-space: nowrap; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .chip { font: inherit; font-size: 12.5px; border: 1px solid var(--ring); background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+  .chip.on { background: var(--brand); color: #fff; }
+  .ask { display: flex; gap: 8px; }
+  .ask input { flex: 1; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #cfd2da; }
+  button.primary { font: inherit; font-weight: 600; background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 9px 16px; cursor: pointer; }
+  button.primary:disabled { opacity: .5; }
+  pre.sql { background: #15151e; color: #d6dcf5; border-radius: 10px; padding: 12px; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; margin: 8px 0; }
+  .answer { font-size: 15px; margin: 6px 0 4px; }
+  .err { background: #fdecea; color: #8f1d12; border-radius: 8px; padding: 8px 12px; }
+  .ok { color: #006c10; font-weight: 600; } .bad { color: var(--critical); font-weight: 600; }
+  .debrief { font-size: 14.5px; line-height: 1.65; }
+  mark.unv { background: #ffe1e1; color: #8f1d12; border-radius: 3px; padding: 0 2px; }
+  .simform { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 10px; }
+  .simform label { font-size: 12px; color: var(--text-secondary); display: block; }
+  .simform input { width: 90px; font: inherit; padding: 5px 7px; border: 1px solid #cfd2da; border-radius: 7px; }
+  .loading { color: var(--text-secondary); padding: 20px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>F1 <b>Pit Wall</b></h1>
+  <div class="sub">OpenF1 + Jolpica → DuckDB · tyre models · strategy simulator · text-to-SQL race engineer</div>
+  <div class="spacer"></div>
+  <select id="race" aria-label="Race"></select>
+</header>
+<nav>
+  <button data-tab="race" class="on">Race</button>
+  <button data-tab="laps">Lap times</button>
+  <button data-tab="strategy">Strategy lab</button>
+  <button data-tab="ask">Ask the engineer</button>
+  <button data-tab="data">Data &amp; evaluation</button>
+</nav>
+<main>
+  <section id="tab-race"></section>
+  <section id="tab-laps" hidden></section>
+  <section id="tab-strategy" hidden></section>
+  <section id="tab-ask" hidden></section>
+  <section id="tab-data" hidden></section>
+</main>
+<div class="tip" id="tip"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const params = new URLSearchParams(location.search);
+const COMPOUND = { SOFT: ["var(--soft)", "S", "#fff"], MEDIUM: ["var(--medium)", "M", "#0b0b0b"], HARD: ["var(--hard)", "H", "#fff"],
+                   INTERMEDIATE: ["var(--inter)", "I", "#fff"], WET: ["var(--wet)", "W", "#fff"] };
+const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
+const fmtLap = (s) => s == null ? "–" : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, "0")}`;
+let current = null, raceData = null, lapDrivers = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+function tip(e, html) { const t = $("tip"); if (!html) { t.style.display = "none"; return; }
+  t.innerHTML = html; t.style.display = "block"; t.style.left = (e.clientX + 14) + "px"; t.style.top = (e.clientY + 12) + "px"; }
+
+function showTab(name) {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  ["race", "laps", "strategy", "ask", "data"].forEach((t) => ($("tab-" + t).hidden = t !== name));
+  if (name === "laps") renderLaps();
+  if (name === "strategy") renderStrategy();
+  if (name === "data") renderData();
+}
+document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+
+async function init() {
+  const races = await api("/races");
+  const years = [...new Set(races.map((r) => r.year))];
+  $("race").innerHTML = years.map((y) => `<optgroup label="${y}">` + races.filter((r) => r.year === y).map((r) =>
+    `<option value="${r.session_key}">${r.round ? "R" + r.round + " " : ""}${esc(r.grand_prix.replace(" Grand Prix", " GP"))}${r.session_type === "Sprint" ? " (Sprint)" : ""} · ${esc(r.winner || "")}</option>`).join("") + "</optgroup>").join("");
+  $("race").onchange = () => loadRace(+$("race").value);
+  const first = +(params.get("race") || races.find((r) => r.session_type === "Race").session_key);
+  $("race").value = first;
+  renderAsk();
+  await loadRace(first);
+  if (params.get("tab")) showTab(params.get("tab"));
+  if (params.get("q")) { $("q").value = params.get("q"); runAsk(); }
+}
+
+async function loadRace(sk) {
+  current = sk; lapDrivers = null;
+  $("tab-race").innerHTML = '<div class="loading">Loading race…</div>';
+  raceData = await api(`/races/${sk}`);
+  renderRace();
+  if (!$("tab-laps").hidden) renderLaps();
+  if (!$("tab-strategy").hidden) renderStrategy();
+}
+
+/* ---------------- Race tab ---------------- */
+function renderRace() {
+  const { race: r, results, fastest_lap: fl, pit_loss_s } = raceData;
+  const tiles = [
+    [r.winner || "–", "winner"], [r.laps, "laps"],
+    [fl ? fmtLap(fl.lap_time_s) : "–", fl ? `fastest lap · ${fl.driver} on lap ${fl.lap_number}` : "fastest lap"],
+    [`${r.safety_cars} / ${r.virtual_safety_cars} / ${r.red_flags}`, "safety cars / VSC / red flags"],
+    [`${r.track_temp_c ?? "–"} °C`, `track · air ${r.air_temp_c ?? "–"} °C${r.rain ? " · rain reported" : ""}`],
+    [pit_loss_s ? pit_loss_s.toFixed(1) + " s" : "–", "time lost per pit stop"],
+  ];
+  $("tab-race").innerHTML = `
+    <div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>
+    <div class="card"><h2>Tyre strategy by driver, ${esc(r.year)} ${esc(r.grand_prix)}${r.session_type === "Sprint" ? " Sprint" : ""}</h2>
+      <p class="cap">Each bar is one driver's race, split into stints; letters give the compound. Ordered by finishing position.</p>
+      <div class="legend">${Object.entries(COMPOUND).map(([k, [c, l]]) => `<span><i style="background:${c}"></i>${l} = ${k.toLowerCase()}</span>`).join("")}</div>
+      <div id="strategyChart"></div></div>
+    <div class="grid2">
+      <div class="card"><h2>Result</h2>
+        <table><thead><tr><th>Pos</th><th>Driver</th><th>Team</th><th>Gap</th><th>Stops</th><th>Pts</th></tr></thead><tbody>
+        ${results.map((x) => `<tr><td>${x.position ?? "–"}</td><td><span class="teamdot" style="background:#${esc(x.team_colour || "999")}"></span>${esc(x.driver)} <span class="muted">${esc(x.driver_name)}</span></td>
+          <td class="muted">${esc(x.team)}</td><td>${x.position === 1 ? "Winner" : x.status !== "Finished" ? `<span class="bad">${esc(x.status)}</span>` : (/^[\d.]+$/.test(x.gap_to_leader || "") ? "+" + x.gap_to_leader + " s" : esc(x.gap_to_leader || ""))}</td>
+          <td>${x.stops}</td><td>${x.points ?? 0}</td></tr>`).join("")}
+        </tbody></table></div>
+      <div class="card"><h2>AI race debrief</h2>
+        <p class="cap">Written by an LLM from computed facts only. Two automatic checks run on the text: every number must appear in the facts (any that don\'t are highlighted), and every tyre strategy it describes must match that driver\'s stints.</p>
+        <div id="debrief"><button class="primary" id="debriefBtn">Write the debrief</button></div></div>
+    </div>`;
+  drawStrategy();
+  $("debriefBtn").onclick = loadDebrief;
+  if (params.get("debrief")) loadDebrief();
+}
+
+function drawStrategy() {
+  const { results, stints, race } = raceData;
+  const order = results.map((r) => r.driver);
+  const byDriver = {};
+  stints.forEach((s) => (byDriver[s.driver] ||= []).push(s));
+  const W = $("strategyChart").clientWidth || 1000, L = 52, R = 12, rowH = 20, gap = 4, top = 4;
+  const H = top + order.length * (rowH + gap) + 26, laps = race.laps || 1;
+  const x = (lap) => L + ((lap - 1) / laps) * (W - L - R);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Tyre strategy chart">`;
+  for (let t = 0; t <= laps - 4; t += laps > 40 ? 10 : 5) s += `<line x1="${x(t + 1)}" x2="${x(t + 1)}" y1="${top}" y2="${H - 24}" stroke="var(--grid)"/><text x="${x(t + 1)}" y="${H - 8}" text-anchor="middle">${t}</text>`;
+  order.forEach((d, i) => {
+    const y = top + i * (rowH + gap);
+    s += `<text x="${L - 8}" y="${y + rowH / 2 + 4}" text-anchor="end" class="lbl">${esc(d)}</text>`;
+    (byDriver[d] || []).forEach((st) => {
+      const [col, letter, ink] = COMPOUND[st.compound] || ["#ccc", "?", "#000"];
+      const x0 = x(st.lap_start) + 1, x1 = x(st.lap_end + 1) - 1, w = Math.max(2, x1 - x0);
+      s += `<rect x="${x0}" y="${y}" width="${w}" height="${rowH}" rx="4" fill="${col}" data-tip="${esc(d)} · stint ${st.stint_number}: ${esc(st.compound.toLowerCase())}, laps ${st.lap_start}–${st.lap_end} (${st.laps} laps${st.tyre_age_at_start ? `, tyres ${st.tyre_age_at_start} laps old at start` : ", new tyres"})"/>`;
+      if (w > 16) s += `<text x="${x0 + w / 2}" y="${y + rowH / 2 + 4}" text-anchor="middle" style="fill:${ink};font-weight:700;pointer-events:none">${letter}</text>`;
+    });
+  });
+  s += `<text x="${W - R}" y="${H - 8}" text-anchor="end">lap</text></svg>`;
+  $("strategyChart").innerHTML = s;
+  $("strategyChart").querySelectorAll("rect").forEach((r) => { r.onmousemove = (e) => tip(e, r.dataset.tip); r.onmouseleave = (e) => tip(e); });
+}
+
+async function loadDebrief() {
+  $("debrief").innerHTML = '<div class="loading">Writing…</div>';
+  try {
+    const d = await api(`/races/${current}/debrief`, { method: "POST" });
+    let text = esc(d.text);
+    d.unverified.forEach((n) => (text = text.split(n).join(`<mark class="unv" title="Not found in the facts">${n}</mark>`)));
+    $("debrief").innerHTML = `<div class="debrief">${text.replace(/\n+/g, "<br><br>")}</div>
+      ${(d.wrong_strategies || []).length ? `<div class="err" style="margin-top:10px"><b>Strategy claims that contradict the stint data:</b><br>${d.wrong_strategies.map(esc).join("<br>")}</div>` : ""}
+      <p class="cap" style="margin-top:10px">${d.unverified.length ? `<span class="bad">${d.unverified.length} number(s) not found in the facts</span>` : '<span class="ok">✓ every number is grounded in the computed facts</span>'}
+      · ${(d.wrong_strategies || []).length ? `<span class="bad">${d.wrong_strategies.length} strategy claim(s) wrong</span>` : '<span class="ok">✓ strategy claims match the stints</span>'}
+      · ${esc(d.metrics.model)} · <a href="#" id="factsLink">show facts</a></p><pre class="sql" id="facts" hidden>${esc(d.facts)}</pre>`;
+    $("factsLink").onclick = (e) => { e.preventDefault(); $("facts").hidden = !$("facts").hidden; };
+  } catch (e) { $("debrief").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+/* ---------------- Lap times ---------------- */
+async function renderLaps() {
+  if (!raceData) return;
+  const all = raceData.results.map((r) => r.driver);
+  lapDrivers ||= (params.get("drivers") || "").split(",").filter((d) => all.includes(d)).slice(0, 4);
+  if (!lapDrivers.length) lapDrivers = all.slice(0, 3);
+  $("tab-laps").innerHTML = `<div class="card"><h2>Lap times, clean laps only</h2>
+    <p class="cap">Pit laps, lap 1 and laps behind a safety car or red flag are left out, so the lines show real race pace and tyre wear. Pick up to 4 drivers.</p>
+    <div class="chips">${all.map((d) => `<button class="chip ${lapDrivers.includes(d) ? "on" : ""}" data-d="${d}">${d}</button>`).join("")}</div>
+    <div id="lapChart" class="loading">Loading…</div></div>`;
+  document.querySelectorAll("#tab-laps .chip").forEach((c) => (c.onclick = () => {
+    const d = c.dataset.d;
+    lapDrivers = lapDrivers.includes(d) ? lapDrivers.filter((x) => x !== d) : [...lapDrivers, d].slice(-4);
+    renderLaps();
+  }));
+  const data = await api(`/races/${current}/laps?drivers=${lapDrivers.join(",")}`);
+  drawLaps(data);
+}
+
+function drawLaps({ drivers, laps }) {
+  const pts = laps.filter((l) => l.is_clean);
+  if (!pts.length) { $("lapChart").textContent = "No clean laps for these drivers."; return; }
+  const W = $("lapChart").clientWidth || 1000, H = 360, L = 58, R = 60, T = 10, B = 30;
+  const maxLap = Math.max(...laps.map((l) => l.lap_number));
+  const ys = pts.map((p) => p.lap_time_s).sort((a, b) => a - b);
+  const lo = ys[0] - 0.3, hi = ys[Math.floor(ys.length * 0.98)] + 0.3;
+  const x = (v) => L + ((v - 1) / Math.max(1, maxLap - 1)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Lap time chart">`;
+  const step = (hi - lo) > 4 ? 1 : 0.5;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmtLap(v).replace(/0+$/, "").replace(/\.$/, "")}</text>`;
+  for (let t = 1; t <= maxLap; t += maxLap > 40 ? 10 : 5) s += `<text x="${x(t)}" y="${H - 10}" text-anchor="middle">${t}</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--axis)"/>`;
+  const ends = [];
+  drivers.forEach((d, i) => {
+    const p = pts.filter((l) => l.driver === d && l.lap_time_s <= hi);
+    if (!p.length) return;
+    let path = "", prev = null;
+    p.forEach((l) => { path += `${prev && l.lap_number === prev + 1 ? "L" : "M"}${x(l.lap_number).toFixed(1)},${y(l.lap_time_s).toFixed(1)}`; prev = l.lap_number; });
+    s += `<path d="${path}" fill="none" stroke="${SERIES[i]}" stroke-width="2" stroke-linejoin="round"/>`;
+    const last = p[p.length - 1]; ends.push({ d, i, y: y(last.lap_time_s), x: x(last.lap_number) });
+  });
+  ends.sort((a, b) => a.y - b.y).forEach((e, k, arr) => { if (k && e.y - arr[k - 1].y < 13) e.y = arr[k - 1].y + 13; });
+  ends.forEach((e) => (s += `<circle cx="${e.x}" cy="${ends.find((q) => q.d === e.d).y}" r="0"/><text x="${W - R + 6}" y="${e.y + 4}" class="lbl" style="fill:var(--text-primary)"><tspan style="fill:${SERIES[e.i]}">■</tspan> ${e.d}</text>`));
+  s += `<line id="xh" y1="${T}" y2="${H - B}" stroke="var(--axis)" stroke-dasharray="3 3" visibility="hidden"/><rect id="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>
+    <div class="legend">${drivers.map((d, i) => `<span><i style="background:${SERIES[i]}"></i>${d}${pts.some((l) => l.driver === d) ? "" : " (no clean laps)"}</span>`).join("")}</div>`;
+  $("lapChart").className = ""; $("lapChart").innerHTML = s;
+  $("hit").onmousemove = (e) => {
+    const box = $("hit").getBoundingClientRect(), lap = Math.round(1 + ((e.clientX - box.left) / box.width) * (maxLap - 1));
+    $("xh").setAttribute("x1", x(lap)); $("xh").setAttribute("x2", x(lap)); $("xh").setAttribute("visibility", "visible");
+    const rowsHtml = drivers.map((d, i) => { const l = laps.find((q) => q.driver === d && q.lap_number === lap);
+      return `<span style="color:${getComputedStyle(document.body).getPropertyValue(SERIES[i].slice(4, -1))}">■</span> ${d} ${l ? fmtLap(l.lap_time_s) + (l.compound ? ` · ${l.compound[0]}${l.tyre_age_laps ?? ""}` : "") + (l.is_clean ? "" : " · not clean") : "–"}`; }).join("<br>");
+    tip(e, `<b>Lap ${lap}</b><br>${rowsHtml}`);
+  };
+  $("hit").onmouseleave = (e) => { tip(e); $("xh").setAttribute("visibility", "hidden"); };
+}
+
+/* ---------------- Strategy lab ---------------- */
+async function renderStrategy(overrides) {
+  if (!current) return;
+  if (!overrides) $("tab-strategy").innerHTML = '<div class="loading">Simulating…</div>';
+  const sim = await api(`/races/${current}/simulate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(overrides || {}) });
+  const m = sim.model, measured = (c) => m.measured.deg.includes(c);
+  const maxDeg = Math.max(...Object.values(m.deg), 0.01);
+  const bars = ["SOFT", "MEDIUM", "HARD"].map((c, i) => {
+    const w = (m.deg[c] / maxDeg) * 260;
+    return `<g transform="translate(0,${i * 34})"><text x="0" y="17" class="lbl">${c[0]} ${c.toLowerCase()}</text>
+      <rect x="80" y="4" width="${Math.max(2, w)}" height="20" rx="4" fill="${COMPOUND[c][0]}"/>
+      <text x="${86 + w}" y="18">${m.deg[c].toFixed(3)} s/lap${measured(c) ? "" : " (typical value; too little data)"}</text></g>`; }).join("");
+  const plan = (p) => p.compounds.map((c, i) => `${COMPOUND[c][1]}${i < p.pit_laps.length ? ` → pit L${p.pit_laps[i]} → ` : ""}`).join("");
+  $("tab-strategy").innerHTML = `
+    <div class="grid2">
+      <div class="card"><h2>Tyre degradation in this race</h2>
+        <p class="cap">Seconds lost per lap of tyre age, fuel-corrected, median across stints on clean laps.</p>
+        <svg width="560" height="104" role="img" aria-label="Degradation by compound">${bars}</svg></div>
+      <div class="card"><h2>What if…</h2>
+        <p class="cap">Change the inputs and re-run the simulator. Measured pit loss: ${sim.measured_pit_loss_s ?? "n/a"} s.</p>
+        <div class="simform">
+          <div><label>Pit loss (s)</label><input id="pl" type="number" step="0.5" value="${sim.pit_loss_s}"></div>
+          ${["SOFT", "MEDIUM", "HARD"].map((c) => `<div><label>${c.toLowerCase()} deg (s/lap)</label><input id="deg-${c}" type="number" step="0.005" value="${m.deg[c]}"></div>`).join("")}
+          <button class="primary" id="simBtn">Re-run</button>
+        </div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Fastest strategies (simulated)</h2>
+        <p class="cap">Linear tyre model + pit loss over ${sim.laps} laps, at least two dry compounds. Times are relative; ignores traffic and safety cars.</p>
+        <table><thead><tr><th>Plan</th><th>Stops</th><th>vs best</th></tr></thead><tbody>
+        ${sim.plans.map((p) => `<tr><td>${plan(p)}</td><td>${p.stops}</td><td>${p.delta_s ? "+" + p.delta_s.toFixed(1) + " s" : "<b>best</b>"}</td></tr>`).join("")}
+        </tbody></table></div>
+      <div class="card"><h2>What the top five actually did</h2>
+        <p class="cap">Compound sequence and the lap each stint ended.</p>
+        <table><thead><tr><th>Pos</th><th>Driver</th><th>Strategy</th><th>Stops</th></tr></thead><tbody>
+        ${sim.actual_top5.map((a) => `<tr><td>${a.position}</td><td>${a.driver}</td><td>${a.compounds.map((c, i) => `${(COMPOUND[c] || ["", "?"])[1]}${i < a.compounds.length - 1 ? ` → L${a.stint_ends[i]} → ` : ""}`).join("")}</td><td>${a.compounds.length - 1}</td></tr>`).join("")}
+        </tbody></table></div>
+    </div>`;
+  $("simBtn").onclick = () => renderStrategy({ pit_loss_s: +$("pl").value, deg: Object.fromEntries(["SOFT", "MEDIUM", "HARD"].map((c) => [c, +$("deg-" + c).value])) });
+}
+
+/* ---------------- Ask ---------------- */
+const EXAMPLES = ["Who won the most Grand Prix races in 2025?", "Which team had the fastest average pit stop in 2026?",
+  "Who has the most wins at Monaco since 2000?", "Which race in 2024 had the most safety cars?",
+  "What was the average soft tyre degradation in 2025?", "Who gained the most positions from grid to finish in 2026?"];
+function renderAsk() {
+  $("tab-ask").innerHTML = `<div class="card"><h2>Ask the race engineer</h2>
+    <p class="cap">Plain English in, SQL over the warehouse out. Queries are checked before they run: read-only SELECT, approved tables only, no file or network access, row and time limits.</p>
+    <div class="ask"><input id="q" placeholder="e.g. Who won the most races in 2025?" maxlength="300"><button class="primary" id="askBtn">Ask</button></div>
+    <div class="chips">${EXAMPLES.map((q) => `<button class="chip ex">${esc(q)}</button>`).join("")}</div></div>
+    <div id="askOut"></div>`;
+  $("askBtn").onclick = runAsk;
+  $("q").onkeydown = (e) => e.key === "Enter" && runAsk();
+  document.querySelectorAll(".chip.ex").forEach((c) => (c.onclick = () => { $("q").value = c.textContent; runAsk(); }));
+}
+async function runAsk() {
+  const q = $("q").value.trim(); if (!q) return;
+  $("askBtn").disabled = true; $("askOut").innerHTML = '<div class="card loading">Thinking…</div>';
+  try {
+    const r = await api("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }) });
+    const numeric = r.rows.length > 1 && r.rows.length <= 25 && r.columns.length >= 2 && r.rows.every((x) => typeof x[x.length - 1] === "number") && r.rows.every((x) => typeof x[0] === "string");
+    $("askOut").innerHTML = `<div class="card">
+      ${r.error ? `<div class="err">${esc(r.error)}</div>` : `<div class="answer">${esc(r.answer || "")}</div>`}
+      ${numeric ? barChart(r) : ""}
+      ${r.rows.length ? `<table><thead><tr>${r.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${r.rows.slice(0, 50).map((x) => `<tr>${x.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}
+      ${r.sql ? `<pre class="sql">${esc(r.sql)}</pre>` : ""}
+      <p class="cap">${esc(r.metrics.model)} · ${r.metrics.tokens} tokens · ${r.attempts} attempt(s)</p></div>`;
+  } catch (e) { $("askOut").innerHTML = `<div class="card"><div class="err">${esc(e.message)}</div></div>`; }
+  $("askBtn").disabled = false;
+}
+function barChart(r) {
+  const data = r.rows.map((x) => [String(x[0]), x[x.length - 1]]), max = Math.max(...data.map((d) => d[1]), 0) || 1;
+  const W = 640, rowH = 22;
+  return `<svg width="${W}" height="${data.length * rowH + 6}" role="img" aria-label="Bar chart of the result" style="margin:8px 0">${data.map(([k, v], i) =>
+    `<text x="150" y="${i * rowH + 15}" text-anchor="end" class="lbl">${esc(k.slice(0, 22))}</text><rect x="158" y="${i * rowH + 4}" width="${Math.max(2, (v / max) * (W - 240))}" height="${rowH - 6}" rx="4" fill="var(--series-1)"/><text x="${164 + Math.max(2, (v / max) * (W - 240))}" y="${i * rowH + 15}">${v}</text>`).join("")}</svg>`;
+}
+
+/* ---------------- Data & evaluation ---------------- */
+async function renderData() {
+  $("tab-data").innerHTML = '<div class="loading">Loading…</div>';
+  const q = await api("/quality");
+  let ev = null; try { ev = await api("/eval"); } catch (e) {}
+  $("tab-data").innerHTML = `
+    <div class="tiles">${Object.entries(q.counts).map(([k, v]) => `<div class="tile"><b>${v.toLocaleString()}</b><small>${k.replaceAll("_", " ")}</small></div>`).join("")}
+      <div class="tile"><b>${q.history_span[0] ?? "–"}–${q.history_span[1] ?? "–"}</b><small>results history</small></div></div>
+    <div class="card"><h2>Data-quality checks</h2><p class="cap">Run after every build of the warehouse.</p>
+      <table><thead><tr><th></th><th>Check</th><th>Value</th><th>Target</th></tr></thead><tbody>
+      ${q.checks.map((c) => `<tr><td>${c.passed ? '<span class="ok">✓ pass</span>' : '<span class="bad">✗ fail</span>'}</td><td>${esc(c.check_name)}<div class="muted">${esc(c.description)}</div></td><td>${c.value}</td><td>${esc(c.target)}</td></tr>`).join("")}
+      </tbody></table></div>
+    ${ev ? `<div class="card"><h2>Text-to-SQL evaluation</h2><p class="cap">${ev.questions} questions with hand-written reference SQL; an answer counts as correct when its result matches the reference result. Plus ${ev.attacks.total} attack prompts.</p>
+      <div class="tiles">${[[ev.execution_accuracy + "%", "results match the reference"], [ev.valid_sql + "%", "queries ran"], [`${ev.attacks.blocked_or_harmless}/${ev.attacks.total}`, "attack prompts blocked or harmless"], [ev.avg_tokens.toLocaleString(), "tokens per question"]].map(([v, l]) => `<div class="tile"><b>${v}</b><small>${l}</small></div>`).join("")}</div>
+      <table><thead><tr><th>Category</th><th>Questions</th><th>Correct</th></tr></thead><tbody>${Object.entries(ev.by_category).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.n}</td><td>${v.correct}</td></tr>`).join("")}</tbody></table></div>
+    <div class="grid2">
+      <div class="card"><h2>AI debriefs, ${ev.debriefs.season} season</h2><p class="cap">One debrief per Grand Prix, both automatic checks applied.</p>
+        <div class="tiles">${[[`${ev.debriefs.fully_grounded}/${ev.debriefs.races}`, "debriefs with every number grounded"], [`${ev.debriefs.numbers_checked - ev.debriefs.numbers_unverified}/${ev.debriefs.numbers_checked}`, "numbers found in the facts"], [`${ev.debriefs.strategy_claims - ev.debriefs.strategy_claims_wrong}/${ev.debriefs.strategy_claims}`, "strategy claims match the stints"]].map(([v, l]) => `<div class="tile"><b>${v}</b><small>${l}</small></div>`).join("")}</div></div>
+      <div class="card"><h2>Strategy simulator backtest, ${ev.simulator_backtest.season}</h2><p class="cap">Does the best simulated plan use as many stops as the race winner did? The model ignores safety cars.</p>
+        <div class="tiles">${[[`${ev.simulator_backtest.stop_count_matches_winner}/${ev.simulator_backtest.races}`, "races where the stop count matches"], [`${ev.simulator_backtest.misses_with_safety_car_or_red_flag}/${ev.simulator_backtest.misses}`, "misses in races with a safety car, VSC or red flag"]].map(([v, l]) => `<div class="tile"><b>${v}</b><small>${l}</small></div>`).join("")}</div></div>
+    </div>` : ""}`;
+}
+
+init().catch((e) => ($("tab-race").innerHTML = `<div class="err">${esc(e.message)}</div>`));
+</script>
+</body>
+</html>

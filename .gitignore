@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+data/raw/
+data/*.duckdb
+data/*.duckdb.wal
+data/eval_cache/
+data/debriefs/

@@ -1,0 +1,19 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # No network, no API key: guardrails, tyre fit, simulator, debrief checks and data-quality checks
+      # run against a tiny warehouse the test builds itself.
+      - run: python -m tests.test_units
