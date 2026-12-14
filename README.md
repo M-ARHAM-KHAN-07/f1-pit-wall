@@ -53,14 +53,14 @@ stints) now fall back to typical values, flagged on screen.
 
 | | |
 |---|---|
-| **Race view** | Result, tyre strategy of every driver (stints coloured by compound), fastest lap, safety cars, weather, time lost per pit stop. |
-| **Lap times** | Clean racing laps for up to four drivers. Pit laps, lap 1 and laps behind a safety car or red flag are excluded, so the lines show real pace and tyre wear. |
-| **Strategy lab** | Fuel-corrected tyre degradation per compound for the race, a pit-loss estimate, and a simulator that ranks one- and two-stop strategies. Change the inputs and re-run; compare with what the top five actually did. |
-| **Ask the engineer** | "Which team had the fastest average pit stop in 2025?" becomes SQL over the warehouse; the query, result table and a short answer are shown. |
+| **Race** | Result, tyre strategy of every driver (stints coloured by compound), fastest lap, safety cars, weather, time lost per pit stop. |
+| **Pace** | Clean racing laps for up to four drivers. Pit laps, lap 1 and laps behind a safety car or red flag are excluded, so the lines show real pace and tyre wear. |
+| **Strategy** | Fuel-corrected tyre degradation per compound for the race, a pit-loss estimate, and a simulator that ranks one- and two-stop strategies. Drag the sliders and it re-runs live; compare with what the top five actually did. |
+| **Team radio** | "Which team had the fastest average pit stop in 2025?" becomes SQL over the warehouse; the query, result table and a short answer are shown. |
 | **AI debrief** | A short race report written by an LLM from computed facts only, then checked: every number must appear in the facts, and every tyre strategy it describes must match that driver's stints. |
-| **Data & evaluation** | Row counts, data-quality checks and the evaluation results below. |
+| **Data** | Row counts, data-quality checks and the evaluation results below. |
 
-![Strategy lab: degradation, simulator and what the top five did](docs/screenshots/strategy.png)
+![Strategy: what-if sliders, simulator and what the top five did](docs/screenshots/strategy.png)
 
 ![Data quality and evaluation](docs/screenshots/evaluation.png)
 
